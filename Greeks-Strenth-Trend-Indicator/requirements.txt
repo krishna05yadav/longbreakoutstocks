@@ -1,0 +1,12 @@
+NorenRestApiPy
+pandas
+numpy
+mibian
+xlwings
+openpyxl
+pyyaml
+schedule
+requests
+websocket-client
+scipy
+pyotp
