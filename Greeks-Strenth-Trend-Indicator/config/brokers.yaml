@@ -1,0 +1,17 @@
+shoonya:
+  username: "YOUR_USER_ID"
+  password: "YOUR_PASSWORD"
+  pan_or_dob: "YOUR_PAN_OR_DOB" # PAN for CDSL accounts, DOB (dd-MM-yyyy) for others
+  vendor_code: "YOUR_VENDOR_CODE"
+  api_key: "YOUR_API_KEY"
+  imei: "YOUR_IMEI"
+
+# Future brokers can be added here
+# dhan:
+#   client_id: "YOUR_CLIENT_ID"
+#   access_token: "YOUR_ACCESS_TOKEN"
+
+# zerodha:
+#   api_key: "YOUR_API_KEY"
+#   api_secret: "YOUR_API_SECRET"
+#   access_token: "YOUR_ACCESS_TOKEN"

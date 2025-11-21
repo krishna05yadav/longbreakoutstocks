@@ -1,0 +1,9 @@
+shoonyapy
+pandas~=1.5.3
+numpy
+mibian
+xlwings
+openpyxl
+pyyaml
+schedule
+py_vollib
