@@ -1,0 +1,10 @@
+norenapi @ git+https://github.com/finvasia/norenapi.git#egg=norenapi
+pandas
+numpy
+mibian
+xlwings
+openpyxl
+pyyaml
+schedule
+pyotp
+py_vollib
