@@ -1,0 +1,17 @@
+shoonya:
+  user: "YOUR_USER_ID"
+  password: "YOUR_PASSWORD"
+  twofa_answer: "YOUR_2FA_ANSWER" # E.g., birth year '1990' or custom answer
+  vendor_code: "YOUR_VENDOR_CODE"
+  api_key: "YOUR_API_KEY"
+  imei: "YOUR_IMEI"
+
+# Future brokers can be added here
+# dhan:
+#   client_id: "YOUR_CLIENT_ID"
+#   access_token: "YOUR_ACCESS_TOKEN"
+
+# zerodha:
+#   api_key: "YOUR_API_KEY"
+#   api_secret: "YOUR_API_SECRET"
+#   access_token: "YOUR_ACCESS_TOKEN"
