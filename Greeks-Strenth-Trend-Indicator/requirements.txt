@@ -1,0 +1,10 @@
+norenapi
+pandas
+numpy
+mibian
+xlwings
+openpyxl
+pyyaml
+schedule
+pyotp
+py_vollib
