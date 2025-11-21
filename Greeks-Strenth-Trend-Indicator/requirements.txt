@@ -1,0 +1,9 @@
+ShoonyaApi-py
+pandas
+numpy
+mibian
+xlwings
+openpyxl
+pyyaml
+schedule
+py_vollib
