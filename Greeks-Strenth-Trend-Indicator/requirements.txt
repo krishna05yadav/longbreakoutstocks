@@ -1,0 +1,11 @@
+NorenRestApiPy
+pyotp
+websocket-client
+numpy==1.26.4
+pandas==2.0.3
+mibian
+xlwings
+openpyxl
+pyyaml
+schedule
+py_vollib
