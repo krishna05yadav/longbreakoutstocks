@@ -1,0 +1,12 @@
+numpy~=1.26.4
+pandas~=2.0.3
+mibian
+xlwings
+openpyxl
+pyyaml
+schedule
+py_vollib
+scipy
+NorenRestApiPy~=0.0.22
+pyotp~=2.9.0
+websocket-client~=1.9.0
