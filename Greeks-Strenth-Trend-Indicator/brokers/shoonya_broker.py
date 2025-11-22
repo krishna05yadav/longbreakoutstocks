@@ -1,0 +1,164 @@
+import logging
+import yaml
+import pyotp
+from api_helper import ShoonyaApiPy
+from brokers.base_broker import BaseBroker
+
+
+class ShoonyaBroker(BaseBroker):
+    def __init__(self, config_path='config/brokers.yaml'):
+        with open(config_path, 'r') as f:
+            config = yaml.safe_load(f)['shoonya']
+
+        self.api = None
+        self.ltp_data = {}
+        self.instrument_map = {}
+
+        try:
+            logging.info(f"Attempting to initialize Shoonya API with username: {config.get('username', 'NOT_SET')}")
+
+            # Initialize the official Shoonya API
+            self.api = ShoonyaApiPy()
+
+            # Generate TOTP automatically from the secret
+            totp_secret = config.get('totp_secret', '')
+            if totp_secret:
+                totp = pyotp.TOTP(totp_secret)
+                twofa_code = totp.now()
+                logging.info(f"Generated TOTP code: {twofa_code}")
+            else:
+                # Fallback to manual twofa_answer if provided
+                twofa_code = config.get('twofa_answer', '')
+                logging.warning("No TOTP secret found, using manual twofa_answer from config")
+
+            # Log login attempt details (without password)
+            logging.info(f"Login attempt with:")
+            logging.info(f"  userid: {config['username']}")
+            logging.info(f"  twoFA: {twofa_code}")
+            logging.info(f"  vendor_code: {config.get('vendor_code', '')}")
+            logging.info(f"  imei: {config.get('imei', 'abc1234')}")
+
+            # Perform login with all required parameters
+            login_response = self.api.login(
+                userid=config['username'],
+                password=config['password'],
+                twoFA=twofa_code,
+                vendor_code=config.get('vendor_code', ''),
+                api_secret=config.get('api_key', ''),
+                imei=config.get('imei', 'abc1234')
+            )
+
+            logging.info(f"Login response type: {type(login_response)}")
+            logging.info(f"Login response: {login_response}")
+
+            # Check if there's an error attribute
+            if hasattr(self.api, 'susertoken'):
+                logging.info(f"susertoken: {self.api.susertoken}")
+            if hasattr(self.api, 'error'):
+                logging.error(f"API error: {self.api.error}")
+
+            # Check if login was successful
+            if login_response and login_response.get('stat') == 'Ok':
+                logging.info("Shoonya login successful!")
+                self.susertoken = login_response.get('susertoken')
+            else:
+                error_msg = login_response.get('emsg', 'Unknown error') if login_response else 'No response'
+                logging.error(f"Login failed. Error: {error_msg}")
+                self.api = None
+
+        except Exception as e:
+            logging.error(f"Failed to initialize ShoonyaApi: {str(e)}")
+            logging.error(f"Exception type: {type(e).__name__}")
+            import traceback
+            logging.error(f"Full traceback:\n{traceback.format_exc()}")
+            self.api = None
+
+    def login(self):
+        if self.api and hasattr(self, 'susertoken') and self.susertoken:
+            logging.info("Shoonya login successful.")
+            return True
+        else:
+            logging.error("Shoonya login failed during initialization.")
+            return False
+
+    def get_option_chain(self, index_name, expiry_date):
+        logging.info(f"Fetching option chain for {index_name} with expiry {expiry_date}...")
+        try:
+            search_text = index_name.split(' ')[0]
+            search_result = self.api.searchscrip(exchange='NSE', searchtext=search_text)
+
+            if not search_result or not search_result.get('values'):
+                logging.error(f"Could not find underlying instrument for {index_name}")
+                return None, None
+
+            underlying_instrument = search_result['values'][0]
+            underlying_token = underlying_instrument['token']
+
+            # Subscribe to the underlying
+            self.api.subscribe(f"NSE|{underlying_token}")
+            self.ltp_data[underlying_token] = float(underlying_instrument.get('lp', 0))
+
+            formatted_expiry = expiry_date.strftime('%d%b%y').upper()
+            search_string = f"{search_text} {formatted_expiry}"
+            logging.info(f"Searching for option chain with string: '{search_string}'")
+            option_chain_result = self.api.searchscrip(exchange='NFO', searchtext=search_string)
+
+            logging.debug(f"API raw response for '{search_string}': {option_chain_result}")
+
+            if not option_chain_result or not option_chain_result.get('values'):
+                logging.error(f"Failed to fetch option chain for {search_string}. The API returned no values.")
+                return None, None
+
+            logging.info(
+                f"Fetched {len(option_chain_result['values'])} options for {index_name} expiry {formatted_expiry}")
+            return option_chain_result['values'], underlying_instrument
+
+        except Exception as e:
+            logging.error(f"Exception in get_option_chain for {index_name}: {e}", exc_info=True)
+            return None, None
+
+    def subscribe_and_map_instruments(self, options_list, index_name, underlying_instrument):
+        tokens_to_subscribe = []
+        for option in options_list:
+            token = option['token']
+            tokens_to_subscribe.append(f"NFO|{token}")
+            self.instrument_map[token] = {
+                'symbol': option['tsym'],
+                'strike': float(option['strprc']),
+                'type': option['optt'],
+                'expiry_str': option['tsym'][len(index_name.split(' ')[0]):len(index_name.split(' ')[0]) + 7],
+                'index_name': index_name,
+                'underlying_token': underlying_instrument['token']
+            }
+        logging.info(f"Subscribing to {len(tokens_to_subscribe)} option tokens for {index_name}.")
+        self.api.subscribe(tokens_to_subscribe)
+
+    def on_tick(self, tick):
+        try:
+            token = tick.get('tk')
+            ltp = tick.get('lp')
+            if token and ltp:
+                self.ltp_data[token] = float(ltp)
+        except Exception as e:
+            logging.warning(f"Could not process tick: {tick}. Error: {e}")
+
+    def start_websocket(self):
+        self.api.start_websocket(
+            order_update_callback=lambda x: None,
+            subscribe_callback=self.on_tick,
+            socket_open_callback=lambda: logging.info("Shoonya WebSocket connection opened.")
+        )
+
+    def get_ltp(self, token):
+        return self.ltp_data.get(token)
+
+    def get_quotes(self, tokens):
+        quotes = {'stat': 'Ok', 'values': []}
+        for token in tokens:
+            try:
+                quote = self.api.get_quotes(exchange="NFO", token=token)
+                if quote and quote.get('stat') == 'Ok':
+                    quotes['values'].append(quote)
+            except Exception as e:
+                logging.warning(f"Could not fetch quote for token {token}: {e}")
+        return quotes
